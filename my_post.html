@@ -12,7 +12,6 @@
     .card { border-radius: 12px; position: relative; transition: background-color 0.3s, color 0.3s; }
     .action-icons { position: absolute; top: 10px; right: 10px; }
     .action-icons i { cursor: pointer; margin-left: 8px; }
-    /* Dark mode */
     body.dark-mode { background-color: #121212; color: #e0e0e0; }
     body.dark-mode .card { background-color: #1e1e1e; color: #e0e0e0; }
     body.dark-mode .navbar { background-color: #1c1c1c !important; }
@@ -38,8 +37,11 @@
   </div>
 
   <script>
+    const API_URL = "https://penaura-backend.vercel.app";
     const user = JSON.parse(localStorage.getItem("user"));
-    if (!user) {
+    const token = localStorage.getItem("token");
+
+    if (!user || !token) {
       alert("⚠️ Please log in to view your posts.");
       window.location.href = "login.html";
     }
@@ -57,8 +59,8 @@
 
     async function loadMyPosts() {
       try {
-        const res = await fetch(`http://127.0.0.1:5000/posts/user/${user.id}`, {
-          credentials: "include"
+        const res = await fetch(`${API_URL}/posts/user/${user.id}`, {
+          headers: { "Authorization": `Bearer ${token}` }
         });
 
         if (!res.ok) {
@@ -66,6 +68,7 @@
           if (res.status === 401) {
             alert("⚠️ Session expired. Please log in again.");
             localStorage.removeItem("user");
+            localStorage.removeItem("token");
             window.location.href = "login.html";
             return;
           }
@@ -114,23 +117,24 @@
     }
 
     async function deletePost(id) {
-      if (confirm("Delete this post?")) {
-        try {
-          const res = await fetch(`http://127.0.0.1:5000/posts/${id}`, {
-            method: "DELETE",
-            credentials: "include"
-          });
-          const data = await res.json();
-          if (!res.ok) {
-            alert("❌ " + (data.error || "Failed to delete post"));
-            return;
-          }
-          alert("✅ " + data.message);
-          loadMyPosts();
-        } catch (err) {
-          console.error(err);
-          alert("❌ Could not connect to server.");
+      if (!confirm("Delete this post?")) return;
+
+      try {
+        const res = await fetch(`${API_URL}/posts/${id}`, {
+          method: "DELETE",
+          headers: { "Authorization": `Bearer ${token}` }
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          alert("❌ " + (data.error || "Failed to delete post"));
+          return;
         }
+        alert("✅ " + data.message);
+        loadMyPosts();
+      } catch (err) {
+        console.error(err);
+        alert("❌ Could not connect to server.");
       }
     }
 
@@ -139,7 +143,6 @@
       window.location.href = "edit_post.html";
     }
 
-    // Load posts on page load
     loadMyPosts();
   </script>
 </body>

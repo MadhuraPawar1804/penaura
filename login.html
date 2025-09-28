@@ -68,6 +68,7 @@
 
   <!-- Login Fetch API -->
   <script>
+    const API_URL = "https://penaura-backend.vercel.app";
     const loginForm = document.getElementById("loginForm");
     const messageDiv = document.getElementById("message");
     const loginBtn = document.getElementById("loginBtn");
@@ -83,38 +84,32 @@
         return;
       }
 
-      // Disable button during login
       loginBtn.disabled = true;
       loginBtn.innerText = "Logging in...";
 
       try {
-        const res = await fetch("http://127.0.0.1:5000/login", {
+        const res = await fetch(`${API_URL}/login`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          credentials: "include",   // ✅ keeps session cookie
           body: JSON.stringify({ email, password })
         });
 
-        let data = {};
-        try {
-          data = await res.json();
-        } catch {
-          throw new Error("Server returned invalid JSON.");
-        }
+        const data = await res.json();
 
         if (res.ok) {
-          // ✅ Save user info
+          // Save user info and JWT token
           localStorage.setItem("user", JSON.stringify(data.user));
+          localStorage.setItem("token", data.token);
           window.location.href = "feed.html";
         } else {
-          localStorage.removeItem("user"); // clear any old data
+          localStorage.removeItem("user");
+          localStorage.removeItem("token");
           messageDiv.innerHTML = '<div class="alert alert-danger">❌ ' + (data.error || "Login failed") + '</div>';
         }
       } catch (err) {
         console.error("Login error:", err);
-        messageDiv.innerHTML = '<div class="alert alert-danger">🚨 Could not connect to server. ' + err.message + '</div>';
+        messageDiv.innerHTML = '<div class="alert alert-danger">🚨 Could not connect to server.</div>';
       } finally {
-        // Re-enable button
         loginBtn.disabled = false;
         loginBtn.innerText = "Log In";
       }

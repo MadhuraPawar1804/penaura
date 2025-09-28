@@ -24,7 +24,6 @@
     <div class="container d-flex justify-content-between align-items-center">
       <a class="navbar-brand fw-bold text-primary" href="feed.html">PenAura</a>
       <div class="d-flex align-items-center">
-        <!-- Dark Mode Switch -->
         <div class="form-check form-switch me-3">
           <input class="form-check-input" type="checkbox" id="darkModeSwitch">
           <label class="form-check-label" for="darkModeSwitch">Dark Mode</label>
@@ -61,83 +60,96 @@
   </div>
 
 <script>
-  const postId = localStorage.getItem("editPostId");
-  if (!postId) {
-    alert("⚠️ No post selected to edit.");
-    window.location.href = "my_post.html";
-  }
+const API_URL = "https://penaura-backend.vercel.app";
+const postId = localStorage.getItem("editPostId");
+const token = localStorage.getItem("token");
 
-  // === Apply settings from localStorage ===
-  function applySettings() {
-    // Dark Mode
-    const darkMode = localStorage.getItem("darkMode") === "true";
-    document.body.classList.toggle("dark-mode", darkMode);
-    document.getElementById("darkModeSwitch").checked = darkMode;
-  }
+if (!postId || !token) {
+  alert("⚠️ No post selected or you are not logged in.");
+  window.location.href = "my_post.html";
+}
 
-  // Dark Mode Toggle
-  const darkModeSwitch = document.getElementById("darkModeSwitch");
-  darkModeSwitch.addEventListener("change", () => {
-    document.body.classList.toggle("dark-mode");
-    localStorage.setItem("darkMode", document.body.classList.contains("dark-mode"));
-  });
+// === Apply settings from localStorage ===
+function applySettings() {
+  const darkMode = localStorage.getItem("darkMode") === "true";
+  document.body.classList.toggle("dark-mode", darkMode);
+  document.getElementById("darkModeSwitch").checked = darkMode;
+}
 
-  // Load post details
-  async function loadPost() {
-    const defaultCategory = localStorage.getItem("defaultCategory");
-    try {
-      const res = await fetch(`http://127.0.0.1:5000/posts/${postId}`);
-      const post = await res.json();
-      if (!res.ok) {
-        alert("❌ " + (post.error || "Could not load post."));
-        window.location.href = "my_post.html";
-        return;
-      }
-      document.getElementById("title").value = post.title;
-      document.getElementById("category").value = post.category || defaultCategory || "poetry";
-      document.getElementById("content").value = post.content;
-    } catch (err) {
-      console.error(err);
-      alert("❌ Error fetching post details.");
-    }
-  }
+// Dark Mode Toggle
+const darkModeSwitch = document.getElementById("darkModeSwitch");
+darkModeSwitch.addEventListener("change", () => {
+  document.body.classList.toggle("dark-mode");
+  localStorage.setItem("darkMode", document.body.classList.contains("dark-mode"));
+});
 
-  // Handle update form
-  document.getElementById("editPostForm").addEventListener("submit", async function(e) {
-    e.preventDefault();
-    const title = document.getElementById("title").value.trim();
-    const category = document.getElementById("category").value;
-    const content = document.getElementById("content").value.trim();
-
-    if (!title || !category || !content) {
-      alert("⚠️ All fields are required!");
+// Load post details
+async function loadPost() {
+  try {
+    const res = await fetch(`${API_URL}/posts/${postId}`, {
+      headers: { "Authorization": `Bearer ${token}` }
+    });
+    const post = await res.json();
+    if (!res.ok) {
+      alert("❌ " + (post.error || "Could not load post."));
+      window.location.href = "my_post.html";
       return;
     }
+    const defaultCategory = localStorage.getItem("defaultCategory") || "poetry";
+    document.getElementById("title").value = post.title;
+    document.getElementById("category").value = post.category || defaultCategory;
+    document.getElementById("content").value = post.content;
+  } catch (err) {
+    console.error(err);
+    alert("❌ Error fetching post details.");
+  }
+}
 
-    try {
-      const res = await fetch(`http://127.0.0.1:5000/posts/${postId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ title, category, content })
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        alert("❌ " + (data.error || "Update failed"));
+// Handle update form
+document.getElementById("editPostForm").addEventListener("submit", async function(e) {
+  e.preventDefault();
+  const title = document.getElementById("title").value.trim();
+  const category = document.getElementById("category").value;
+  const content = document.getElementById("content").value.trim();
+
+  if (!title || !category || !content) {
+    alert("⚠️ All fields are required!");
+    return;
+  }
+
+  try {
+    const res = await fetch(`${API_URL}/posts/${postId}`, {
+      method: "PUT",
+      headers: { 
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`
+      },
+      body: JSON.stringify({ title, category, content })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      if (res.status === 401) {
+        alert("❌ Unauthorized. Please login again.");
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        window.location.href = "login.html";
         return;
       }
-      alert("✅ " + data.message);
-      localStorage.removeItem("editPostId");
-      window.location.href = "my_post.html";
-    } catch (err) {
-      console.error(err);
-      alert("❌ Could not connect to server.");
+      alert("❌ " + (data.error || "Update failed"));
+      return;
     }
-  });
+    alert("✅ " + data.message);
+    localStorage.removeItem("editPostId");
+    window.location.href = "my_post.html";
+  } catch (err) {
+    console.error(err);
+    alert("❌ Could not connect to server.");
+  }
+});
 
-  // Init
-  applySettings();
-  loadPost();
+// Init
+applySettings();
+loadPost();
 </script>
 </body>
 </html>

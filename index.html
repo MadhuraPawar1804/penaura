@@ -74,33 +74,34 @@
 
   <!-- Login Logic -->
   <script>
+    const API_URL = "https://penaura-backend.vercel.app";
     const loginForm = document.getElementById("loginForm");
     const messageDiv = document.getElementById("message");
 
     loginForm.addEventListener("submit", async (e) => {
       e.preventDefault();
 
-      const email = document.getElementById("email").value;
-      const password = document.getElementById("password").value;
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value.trim();
 
       try {
-        const res = await fetch("http://127.0.0.1:5000/login", {
+        const res = await fetch(`${API_URL}/login`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          credentials: "include", // keep session
           body: JSON.stringify({ email, password })
         });
 
         const data = await res.json();
 
         if (res.ok) {
-          // Save logged-in user to localStorage
+          // Save logged-in user and token to localStorage
           localStorage.setItem("user", JSON.stringify(data.user));
+          localStorage.setItem("token", data.token);
 
           // Redirect to feed
           window.location.href = "feed.html";
         } else {
-          messageDiv.innerHTML = `<div class="alert alert-danger">${data.error}</div>`;
+          messageDiv.innerHTML = `<div class="alert alert-danger">${data.error || 'Login failed'}</div>`;
         }
       } catch (err) {
         console.error(err);
