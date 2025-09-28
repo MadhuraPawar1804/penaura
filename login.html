@@ -67,54 +67,54 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 
   <!-- Login Fetch API -->
-  <script>
-    const API_URL = "https://penaura-backend.vercel.app";
-    const loginForm = document.getElementById("loginForm");
-    const messageDiv = document.getElementById("message");
-    const loginBtn = document.getElementById("loginBtn");
+ <script>
+const API_URL = "https://penaura-backend.vercel.app";
+const token = localStorage.getItem("token");
 
-    loginForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
+if (!token) {
+  alert("Please log in first!");
+  window.location.href = "login.html";
+}
 
-      const email = document.getElementById("email").value.trim();
-      const password = document.getElementById("password").value.trim();
-
-      if (!email || !password) {
-        messageDiv.innerHTML = '<div class="alert alert-warning">⚠️ Please fill all fields.</div>';
-        return;
-      }
-
-      loginBtn.disabled = true;
-      loginBtn.innerText = "Logging in...";
-
-      try {
-        const res = await fetch(`${API_URL}/login`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, password })
-        });
-
-        const data = await res.json();
-
-        if (res.ok) {
-          // Save user info and JWT token
-          localStorage.setItem("user", JSON.stringify(data.user));
-          localStorage.setItem("token", data.token);
-          window.location.href = "feed.html";
-        } else {
-          localStorage.removeItem("user");
-          localStorage.removeItem("token");
-          messageDiv.innerHTML = '<div class="alert alert-danger">❌ ' + (data.error || "Login failed") + '</div>';
-        }
-      } catch (err) {
-        console.error("Login error:", err);
-        messageDiv.innerHTML = '<div class="alert alert-danger">🚨 Could not connect to server.</div>';
-      } finally {
-        loginBtn.disabled = false;
-        loginBtn.innerText = "Log In";
+async function loadPosts() {
+  try {
+    const res = await fetch(`${API_URL}/posts`, {
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`
       }
     });
-  </script>
+
+    const posts = await res.json();
+    const container = document.getElementById("postsContainer");
+    container.innerHTML = "";
+
+    if (!res.ok) {
+      container.innerHTML = `<div class="alert alert-danger">${posts.error || "Failed to load posts."}</div>`;
+      return;
+    }
+
+    posts.forEach(post => {
+      const card = document.createElement("div");
+      card.className = "card mb-3 p-3 shadow-sm";
+      card.innerHTML = `
+        <h5>${post.title}</h5>
+        <p class="text-muted">by ${post.author} | ${post.category}</p>
+        <p>${post.content}</p>
+        <p>⭐ ${post.avg_rating} / 5 (${post.total_votes} votes)</p>
+      `;
+      container.appendChild(card);
+    });
+
+  } catch (err) {
+    console.error(err);
+    document.getElementById("postsContainer").innerHTML =
+      '<div class="alert alert-danger">🚨 Could not connect to server.</div>';
+  }
+}
+
+loadPosts();
+</script>
 
 </body>
 </html>
