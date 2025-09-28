@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PenAura Feed</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+  <style>
+    body { background-color: #f8f9fa; transition: background-color 0.3s, color 0.3s; }
+    .navbar-brand { font-weight: bold; color: #007bff !important; }
+    .category-btn.active { background-color: #0d6efd; color: white; font-weight: 600; }
+    .card { border-radius: 12px; transition: transform 0.2s; cursor: pointer; }
+    .card:hover { transform: translateY(-3px); }
+    .avatar {
+      width: 40px; height: 40px; border: 2px solid #007bff;
+      border-radius: 50%; background-color: #e9ecef; color: #6c757d;
+      font-weight: bold; display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+    }
+    .stars { color: #ccc; font-size: 1rem; }
+    .stars .active { color: gold; }
+
+    /* Dark mode */
+    body.dark-mode { background-color: #121212; color: #e0e0e0; }
+    body.dark-mode .card { background-color: #1e1e1e; color: #e0e0e0; }
+    body.dark-mode .navbar { background-color: #1c1c1c !important; }
+    body.dark-mode .dropdown-menu { background-color: #1e1e1e; color: #e0e0e0; }
+  </style>
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg bg-white shadow-sm">
+    <div class="container">
+      <a class="navbar-brand" href="feed.html">PenAura</a>
+      <div class="collapse navbar-collapse">
+        <ul class="navbar-nav mx-auto">
+          <li class="nav-item"><a class="nav-link" href="feed.html">Poetry</a></li>
+          <li class="nav-item"><a class="nav-link" href="feed.html">Short Stories</a></li>
+          <li class="nav-item"><a class="nav-link" href="feed.html">Novels</a></li>
+        </ul>
+        <div class="d-flex align-items-center">
+          <a href="create_post.html" class="btn btn-primary me-3">
+            <i class="bi bi-pencil-square"></i> Submit
+          </a>
+          <!-- Dark Mode Switch -->
+          <div class="form-check form-switch me-3">
+            <input class="form-check-input" type="checkbox" id="darkModeSwitch">
+            <label class="form-check-label" for="darkModeSwitch">Dark Mode</label>
+          </div>
+          <!-- Profile Dropdown -->
+          <div class="dropdown">
+            <button id="avatarBtn" class="avatar btn dropdown-toggle p-0" type="button" data-bs-toggle="dropdown">?</button>
+            <ul class="dropdown-menu dropdown-menu-end shadow">
+              <li><a class="dropdown-item" href="profile.html"><i class="bi bi-person-circle me-2"></i> My Profile</a></li>
+              <li><a class="dropdown-item" href="my_post.html"><i class="bi bi-journal-text me-2"></i> My Posts</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><button id="logoutBtn" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right me-2"></i> Logout</button></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Feed -->
+  <div class="container mt-4">
+    <h2 class="fw-bold">Explore Creations</h2>
+    <div class="d-flex flex-wrap mt-3 mb-4">
+      <button class="btn category-btn me-2 active" data-category="all">All</button>
+      <button class="btn category-btn me-2" data-category="poetry">Poetry</button>
+      <button class="btn category-btn me-2" data-category="short">Short Stories</button>
+      <button class="btn category-btn" data-category="novel">Novels</button>
+    </div>
+    <div class="row" id="feed"></div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const feed = document.getElementById("feed");
+    const categoryButtons = document.querySelectorAll(".category-btn");
+    const avatarBtn = document.getElementById("avatarBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const darkModeSwitch = document.getElementById("darkModeSwitch");
+    let allPosts = [];
+
+    // Load user
+    const user = JSON.parse(localStorage.getItem("user"));
+    if (user) avatarBtn.textContent = user.name.charAt(0).toUpperCase();
+    else window.location.href = "login.html";
+
+    // Dark mode preference
+    if (localStorage.getItem("darkMode") === "true") {
+      document.body.classList.add("dark-mode");
+      darkModeSwitch.checked = true;
+    }
+    darkModeSwitch.addEventListener("change", () => {
+      document.body.classList.toggle("dark-mode");
+      localStorage.setItem("darkMode", document.body.classList.contains("dark-mode"));
+    });
+
+    // Load posts
+    async function loadPosts() {
+      feed.innerHTML = `<p>Loading posts...</p>`;
+      try {
+        const res = await fetch("http://127.0.0.1:5000/posts");
+        allPosts = await res.json();
+
+        // Apply default category
+        const defaultCategory = localStorage.getItem("defaultCategory") || "all";
+        categoryButtons.forEach(b => b.classList.remove("active"));
+        document.querySelector(`.category-btn[data-category="${defaultCategory}"]`).classList.add("active");
+        renderPosts(defaultCategory);
+      } catch (err) {
+        feed.innerHTML = `<p class="text-danger">Error loading posts. Please check server.</p>`;
+      }
+    }
+
+    function renderPosts(category) {
+      feed.innerHTML = "";
+      const filtered = category === "all" ? allPosts : allPosts.filter(p => p.category === category);
+
+      if (filtered.length === 0) {
+        feed.innerHTML = `<p class="text-muted">No posts found in this category.</p>`;
+        return;
+      }
+
+      filtered.forEach(post => {
+        const col = document.createElement("div");
+        col.className = "col-md-4 mb-4 feed-item";
+        col.innerHTML = `
+          <div class="card shadow-sm h-100" onclick="window.location='view_post.html?id=${post.id}'">
+            <div class="card-body">
+              <h5 class="card-title">${post.title}</h5>
+              <h6 class="card-subtitle mb-2 text-muted">by ${post.author}</h6>
+              <span class="badge bg-${
+                post.category === "poetry" ? "primary" :
+                post.category === "short" ? "success" : "warning text-dark"
+              } mb-2">
+                ${post.category === "poetry" ? "Poetry" :
+                  post.category === "short" ? "Short Story" : "Novel"}
+              </span>
+              <p class="card-text">${post.content.substring(0,120)}...</p>
+              <div class="stars mb-1">${renderStars(post.avg_rating)}</div>
+              <small class="text-muted">⭐ ${post.avg_rating?.toFixed(1) || 0} / 5 (${post.total_votes || 0} votes)</small><br>
+              <small class="text-muted">${new Date(post.created_at).toLocaleString()}</small>
+            </div>
+          </div>
+        `;
+        feed.appendChild(col);
+      });
+    }
+
+    function renderStars(avg) {
+      let stars = "";
+      for (let i = 1; i <= 5; i++) {
+        stars += `<span class="${i <= Math.round(avg || 0) ? "active" : ""}">★</span>`;
+      }
+      return stars;
+    }
+
+    // Category buttons
+    categoryButtons.forEach(btn => {
+      btn.addEventListener("click", () => {
+        categoryButtons.forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderPosts(btn.dataset.category);
+        localStorage.setItem("defaultCategory", btn.dataset.category);
+      });
+    });
+
+    // Logout
+    logoutBtn.addEventListener("click", async () => {
+      try { await fetch("http://127.0.0.1:5000/logout", { method: "POST", credentials: "include" }); }
+      catch (e) { console.error(e); }
+      localStorage.removeItem("user");
+      window.location.href = "login.html";
+    });
+
+    loadPosts();
+  </script>
+</body>
+</html>

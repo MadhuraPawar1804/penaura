@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>View Post – PenAura</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+  <style>
+    body { background-color: #f8f9fa; transition: background-color 0.3s, color 0.3s; }
+    .container { max-width: 800px; }
+    .card { border-radius: 12px; }
+    .stars { font-size: 1.5rem; cursor: pointer; color: #ccc; }
+    .stars .active { color: gold; }
+
+    /* Dark mode styles */
+    body.dark-mode { background-color: #121212; color: #e0e0e0; }
+    body.dark-mode .card { background-color: #1e1e1e; color: #e0e0e0; }
+    body.dark-mode .navbar { background-color: #1c1c1c !important; }
+    body.dark-mode .dropdown-menu { background-color: #1e1e1e; color: #e0e0e0; }
+    body.dark-mode .badge.bg-primary { background-color: #0d6efd; }
+    body.dark-mode .badge.bg-success { background-color: #198754; }
+    body.dark-mode .badge.bg-warning { background-color: #ffc107; color: #000; }
+  </style>
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg bg-white shadow-sm">
+    <div class="container">
+      <a class="navbar-brand fw-bold text-primary" href="feed.html">PenAura</a>
+      <div class="d-flex align-items-center ms-auto">
+        <!-- Dark Mode Switch -->
+        <div class="form-check form-switch me-3">
+          <input class="form-check-input" type="checkbox" id="darkModeSwitch">
+          <label class="form-check-label" for="darkModeSwitch">Dark Mode</label>
+        </div>
+        <!-- Profile Dropdown -->
+        <div class="dropdown">
+          <button id="avatarBtn" class="avatar btn dropdown-toggle p-0" type="button" data-bs-toggle="dropdown">?</button>
+          <ul class="dropdown-menu dropdown-menu-end shadow">
+            <li><a class="dropdown-item" href="profile.html"><i class="bi bi-person-circle me-2"></i> My Profile</a></li>
+            <li><a class="dropdown-item" href="my_post.html"><i class="bi bi-journal-text me-2"></i> My Posts</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><button id="logoutBtn" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right me-2"></i> Logout</button></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Post Content -->
+  <div class="container mt-5" id="postContainer">
+    <p>Loading post...</p>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const postId = urlParams.get("id");
+    const container = document.getElementById("postContainer");
+
+    // User & avatar
+    const avatarBtn = document.getElementById("avatarBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const user = JSON.parse(localStorage.getItem("user"));
+    if (user) avatarBtn.textContent = user.name.charAt(0).toUpperCase();
+    else window.location.href = "login.html";
+
+    logoutBtn.addEventListener("click", async () => {
+      try { await fetch("http://127.0.0.1:5000/logout", { method: "POST", credentials: "include" }); }
+      catch (e) { console.error(e); }
+      localStorage.removeItem("user");
+      window.location.href = "login.html";
+    });
+
+    // Dark mode
+    const darkModeSwitch = document.getElementById("darkModeSwitch");
+    if (localStorage.getItem("darkMode") === "true") {
+      document.body.classList.add("dark-mode");
+      darkModeSwitch.checked = true;
+    }
+    darkModeSwitch.addEventListener("change", () => {
+      document.body.classList.toggle("dark-mode");
+      localStorage.setItem("darkMode", document.body.classList.contains("dark-mode"));
+    });
+
+    if (!postId) {
+      container.innerHTML = `<div class="alert alert-danger">Invalid post ID.</div>`;
+    } else {
+      loadPost(postId);
+    }
+
+    async function loadPost(id) {
+      try {
+        const res = await fetch(`http://127.0.0.1:5000/posts/${id}`);
+        const data = await res.json();
+        if (!res.ok) {
+          container.innerHTML = `<div class="alert alert-danger">${data.error || "Post not found."}</div>`;
+          return;
+        }
+
+        container.innerHTML = `
+          <div class="card shadow-sm p-4">
+            <h2 class="fw-bold">${data.title}</h2>
+            <h6 class="text-muted">by ${data.author}</h6>
+            <span class="badge mb-2 ${
+              data.category === "poetry" ? "bg-primary" :
+              data.category === "short" ? "bg-success" : "bg-warning text-dark"
+            }">
+              ${data.category === "poetry" ? "Poetry" :
+                data.category === "short" ? "Short Story" : "Novel"}
+            </span>
+            <p class="text-muted">${new Date(data.created_at).toLocaleString()}</p>
+            <hr>
+            <p style="white-space: pre-wrap;">${data.content}</p>
+
+            <hr>
+            <div>
+              <h5>Rate this post</h5>
+              <div id="starContainer" class="stars mb-2"></div>
+              <p class="text-muted" id="ratingInfo">
+                ⭐ ${data.avg_rating.toFixed(1)} / 5 (${data.total_votes} votes)
+              </p>
+            </div>
+          </div>
+        `;
+
+        renderStars(data.avg_rating);
+      } catch (err) {
+        container.innerHTML = `<div class="alert alert-danger">Error loading post. Try again later.</div>`;
+        console.error(err);
+      }
+    }
+
+    function renderStars(currentRating = 0) {
+      const starContainer = document.getElementById("starContainer");
+      starContainer.innerHTML = "";
+      for (let i = 1; i <= 5; i++) {
+        const star = document.createElement("span");
+        star.innerHTML = "★";
+        star.className = i <= Math.round(currentRating) ? "active" : "";
+        star.onclick = () => submitRating(i);
+        starContainer.appendChild(star);
+      }
+    }
+
+    async function submitRating(value) {
+      try {
+        const res = await fetch(`http://127.0.0.1:5000/posts/${postId}/rate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ rating: value })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          alert("❌ " + (data.error || "Failed to submit rating"));
+          return;
+        }
+
+        const ratingRes = await fetch(`http://127.0.0.1:5000/posts/${postId}/rating`);
+        const ratingData = await ratingRes.json();
+
+        document.getElementById("ratingInfo").innerText =
+          `⭐ ${ratingData.avg_rating.toFixed(1)} / 5 (${ratingData.total_votes} votes)`;
+        renderStars(ratingData.avg_rating);
+      } catch (err) {
+        alert("Error submitting rating.");
+        console.error(err);
+      }
+    }
+  </script>
+</body>
+</html>

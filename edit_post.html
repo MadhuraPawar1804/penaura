@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Edit Post – PenAura</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background-color: #f8f9fa; transition: background-color 0.3s, color 0.3s; }
+    .container { max-width: 700px; }
+    .card { border-radius: 12px; }
+    /* Dark mode */
+    body.dark-mode { background-color: #121212; color: #e0e0e0; }
+    body.dark-mode .card { background-color: #1e1e1e; color: #e0e0e0; }
+    body.dark-mode .navbar { background-color: #1c1c1c !important; }
+    body.dark-mode .form-control,
+    body.dark-mode .form-select,
+    body.dark-mode textarea { background-color: #2c2c2c; color: #e0e0e0; border-color: #555; }
+  </style>
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg bg-white shadow-sm">
+    <div class="container d-flex justify-content-between align-items-center">
+      <a class="navbar-brand fw-bold text-primary" href="feed.html">PenAura</a>
+      <div class="d-flex align-items-center">
+        <!-- Dark Mode Switch -->
+        <div class="form-check form-switch me-3">
+          <input class="form-check-input" type="checkbox" id="darkModeSwitch">
+          <label class="form-check-label" for="darkModeSwitch">Dark Mode</label>
+        </div>
+        <a class="btn btn-outline-secondary btn-sm" href="my_post.html">Back</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Edit Post Form -->
+  <div class="container mt-5">
+    <div class="card shadow-sm p-4">
+      <h3 class="fw-bold mb-4">Edit Post</h3>
+      <form id="editPostForm">
+        <div class="mb-3">
+          <label class="form-label">Title</label>
+          <input type="text" class="form-control" id="title" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Category</label>
+          <select class="form-select" id="category" required>
+            <option value="poetry">Poetry</option>
+            <option value="short">Short Story</option>
+            <option value="novel">Novel</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Content</label>
+          <textarea class="form-control" id="content" rows="6" required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary w-100">Update Post</button>
+      </form>
+    </div>
+  </div>
+
+<script>
+  const postId = localStorage.getItem("editPostId");
+  if (!postId) {
+    alert("⚠️ No post selected to edit.");
+    window.location.href = "my_post.html";
+  }
+
+  // === Apply settings from localStorage ===
+  function applySettings() {
+    // Dark Mode
+    const darkMode = localStorage.getItem("darkMode") === "true";
+    document.body.classList.toggle("dark-mode", darkMode);
+    document.getElementById("darkModeSwitch").checked = darkMode;
+  }
+
+  // Dark Mode Toggle
+  const darkModeSwitch = document.getElementById("darkModeSwitch");
+  darkModeSwitch.addEventListener("change", () => {
+    document.body.classList.toggle("dark-mode");
+    localStorage.setItem("darkMode", document.body.classList.contains("dark-mode"));
+  });
+
+  // Load post details
+  async function loadPost() {
+    const defaultCategory = localStorage.getItem("defaultCategory");
+    try {
+      const res = await fetch(`http://127.0.0.1:5000/posts/${postId}`);
+      const post = await res.json();
+      if (!res.ok) {
+        alert("❌ " + (post.error || "Could not load post."));
+        window.location.href = "my_post.html";
+        return;
+      }
+      document.getElementById("title").value = post.title;
+      document.getElementById("category").value = post.category || defaultCategory || "poetry";
+      document.getElementById("content").value = post.content;
+    } catch (err) {
+      console.error(err);
+      alert("❌ Error fetching post details.");
+    }
+  }
+
+  // Handle update form
+  document.getElementById("editPostForm").addEventListener("submit", async function(e) {
+    e.preventDefault();
+    const title = document.getElementById("title").value.trim();
+    const category = document.getElementById("category").value;
+    const content = document.getElementById("content").value.trim();
+
+    if (!title || !category || !content) {
+      alert("⚠️ All fields are required!");
+      return;
+    }
+
+    try {
+      const res = await fetch(`http://127.0.0.1:5000/posts/${postId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ title, category, content })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert("❌ " + (data.error || "Update failed"));
+        return;
+      }
+      alert("✅ " + data.message);
+      localStorage.removeItem("editPostId");
+      window.location.href = "my_post.html";
+    } catch (err) {
+      console.error(err);
+      alert("❌ Could not connect to server.");
+    }
+  });
+
+  // Init
+  applySettings();
+  loadPost();
+</script>
+</body>
+</html>
